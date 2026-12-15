@@ -2,9 +2,10 @@ import React, { createContext, useState, useEffect } from 'react'
 import axios from 'axios'
 
 const AuthContext = createContext()
-
-// Configure axios globally for credentials
-axios.defaults.withCredentials = true
+const api = axios.create({
+  baseURL: import.meta.env.VITE_API_URL || '/api',
+  withCredentials: true
+})
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null)
@@ -14,10 +15,12 @@ export const AuthProvider = ({ children }) => {
   useEffect(() => {
     const fetchUser = async () => {
       try {
-        const res = await axios.get('http://localhost:5000/api/auth/me')
+        const res = await api.get('/auth/me')
         setUser(res.data)
       } catch (err) {
-        console.log('Not logged in')
+        if (err.response?.status !== 401) {
+          console.error('Unable to load current user:', err)
+        }
       } finally {
         setLoading(false)
       }
@@ -27,7 +30,7 @@ export const AuthProvider = ({ children }) => {
 
   const register = async (name, email, password) => {
     try {
-      const res = await axios.post('http://localhost:5000/api/auth/register', {
+      const res = await api.post('/auth/register', {
         name,
         email,
         password
@@ -41,7 +44,7 @@ export const AuthProvider = ({ children }) => {
 
   const login = async (email, password) => {
     try {
-      const res = await axios.post('http://localhost:5000/api/auth/login', {
+      const res = await api.post('/auth/login', {
         email,
         password
       })
@@ -54,10 +57,10 @@ export const AuthProvider = ({ children }) => {
 
   const logout = async () => {
     try {
-      await axios.post('http://localhost:5000/api/auth/logout')
+      await api.post('/auth/logout')
       setUser(null)
     } catch (err) {
-      console.log('Logout error:', err)
+      console.error('Logout error:', err)
     }
   }
 

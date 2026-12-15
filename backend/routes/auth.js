@@ -9,7 +9,7 @@ const router = express.Router();
 const cookiesOptions = {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
-    sameSite: "strict",
+    sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
     maxAge: 30 * 24 * 60 * 60 * 1000 // 30 days
 };
 
@@ -21,22 +21,31 @@ const generateToken = (id) => {
 }
 // Register user
 router.post("/register", async (req, res) => {
-    const { name, email, password } = req.body;
-    if (!name || !email || !password) {
+    const { name, email, password } = req.body ?? {};
+    if (
+        typeof name !== "string" ||
+        typeof email !== "string" ||
+        typeof password !== "string" ||
+        !name.trim() ||
+        !email.trim() ||
+        password.length < 6
+    ) {
         return res.status(400).json({ message: "Please fill in all fields" });
     }
 
-    const userExists = await pool.query("SELECT * FROM users WHERE email = $1", [email]);
-    if (userExists.rows.length > 0) {
+    const normalizedEmail = email.trim().toLowerCase();
+    const hashedPassword = await bcrypt.hash(password, 10);
+    const newUser = await pool.query(
+        `INSERT INTO users (name, email, password)
+         VALUES ($1, $2, $3)
+         ON CONFLICT (email) DO NOTHING
+         RETURNING id, name, email`,
+        [name.trim(), normalizedEmail, hashedPassword]
+    );
+    if (newUser.rows.length === 0) {
         return res.status(400).json({ message: "User already exists" });
     }
 
-    const hashedPassword = await bcrypt.hash(password, 10);
-
-    const newUser = await pool.query(
-        "INSERT INTO users (name, email, password) VALUES ($1, $2, $3) RETURNING id, name, email",
-        [name, email, hashedPassword]
-    );
     const token = generateToken(newUser.rows[0].id);
     res.cookie("token", token, cookiesOptions);
     res.status(201).json({ user: newUser.rows[0] });
@@ -45,11 +54,11 @@ router.post("/register", async (req, res) => {
 
 // Login user
 router.post("/login", async (req, res) => {
-    const { email, password } = req.body;
-    if (!email || !password) {
+    const { email, password } = req.body ?? {};
+    if (typeof email !== "string" || typeof password !== "string" || !email.trim() || !password) {
         return res.status(400).json({ message: "Please fill in all fields" });
     }
-    const user = await pool.query("SELECT * FROM users WHERE email = $1", [email]);
+    const user = await pool.query("SELECT * FROM users WHERE email = $1", [email.trim().toLowerCase()]);
     if (user.rows.length === 0) {
         return res.status(400).json({ message: "Invalid credentials" });
     }
