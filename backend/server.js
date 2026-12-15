@@ -13,7 +13,7 @@ const app = express();
 app.use(express.json());
 app.use(cookieParser());
 app.use(cors({
-    origin: process.env.CLIENT_URL || "http://localhost:5173",
+    origin: process.env.CLIENT_URL || "https://login-register-lrx5.vercel.app/register",
     credentials: true
 }));
 app.use("/api/auth", authRoutes);
